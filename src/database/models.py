@@ -1,26 +1,18 @@
 from sqlalchemy import create_engine, Column, Integer, String, Float, Date
-from sqlalchemy.orm import declarative_base, sessionmaker
+from src.database.database import Base
 import os
 
-Base = declarative_base()
-db_path = os.path.abspath("finance.db")
-engine = create_engine(f"sqlite:///{db_path}", echo=False)
-Session = sessionmaker(bind=engine)
-session = Session()
-
 class Income(Base):
-    __tablename__ = 'incomes'
-    id = Column(Integer, primary_key=True)
-    amount = Column(Float)
-    source = Column(String)
-    date = Column(Date)
+    __tablename__ = "incomes"
+    id = Column(Integer, primary_key=True, index=True)
+    source = Column(String, nullable=False)
+    amount = Column(Float, nullable=False)
+    date = Column(Date, nullable=False)
 
 class Expense(Base):
-    __tablename__ = 'expenses'
-    id = Column(Integer, primary_key=True)
-    amount = Column(Float)
-    category = Column(String)
-    date = Column(Date)
+    __tablename__ = "expenses"
+    id = Column(Integer, primary_key=True, index=True)
+    category = Column(String, nullable=False)
+    amount = Column(Float, nullable=False)
+    date = Column(Date, nullable=False)
 
-def init_db():
-    Base.metadata.create_all(engine)

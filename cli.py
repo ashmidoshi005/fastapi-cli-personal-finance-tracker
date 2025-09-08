@@ -1,72 +1,114 @@
 import typer
 from src.controllers.income_management import IncomeManager
 from src.controllers.expense_management import ExpenseManager
-from src.database.models import init_db
-from src.utils.file_utils import generate_summary_charts
-from tabulate import tabulate
+from src.database.database import SessionLocal, init_db
+from src.utils import charts
 
 app = typer.Typer()
-income_mgr = IncomeManager()
-expense_mgr = ExpenseManager()
+income_app = typer.Typer()
+expense_app = typer.Typer()
 
-@app.command()
+income_manager = IncomeManager()
+expense_manager = ExpenseManager()
+
+
+@income_app.command("add")
 def add_income(amount: float, source: str, date: str):
-    income_mgr.add_income(amount, source, date)
-    typer.echo("Income added successfully.")
+    """Add a new income"""
+    income = income_manager.add_income(amount, source, date)
+    typer.echo(f"Income added: {income.id} | {income.amount} | {income.source} | {income.date}")
 
-@app.command()
-def view_income():
-    records = income_mgr.view_income()
-    data = [(r.id, r.amount, r.source, r.date) for r in records]
-    typer.echo(tabulate(data, headers=["ID", "Amount", "Source", "Date"], tablefmt="grid"))
+@income_app.command("view")
+def view_incomes():
+    """View all incomes"""
+    incomes = income_manager.view_incomes()
+    if not incomes:
+        typer.echo("No incomes found.")
+        return
+    for i in incomes:
+        typer.echo(f"{i.id} | {i.amount} | {i.source} | {i.date}")
 
-@app.command()
-def edit_income(id: int, amount: float, source: str, date: str):
-    income_mgr.edit_income(id, amount, source, date)
-    typer.echo("Income updated successfully.")
+@income_app.command("edit")
+def edit_income(income_id: int, amount: float = None, source: str = None, date: str = None):
+    """Edit an existing income"""
+    updated_income = income_manager.edit_income(income_id, amount, source, date)
+    if updated_income:
+        typer.echo(f"Updated: {updated_income.id} | {updated_income.amount} | {updated_income.source} | {updated_income.date}")
+    else:
+        typer.echo("Income not found!")
 
-@app.command()
-def delete_income(id: int):
-    income_mgr.delete_income(id)
-    typer.echo("Income deleted successfully.")
+@income_app.command("delete")
+def delete_income(income_id: int):
+    """Delete an income"""
+    deleted_income = income_manager.delete_income(income_id)
+    if deleted_income:
+        typer.echo(f"Deleted: {deleted_income.id} | {deleted_income.amount} | {deleted_income.source} | {deleted_income.date}")
+    else:
+        typer.echo("Income not found!")
 
-@app.command()
+
+
+@expense_app.command("add")
 def add_expense(amount: float, category: str, date: str):
-    expense_mgr.add_expense(amount, category, date)
-    typer.echo("Expense added successfully.")
+    """Add a new expense"""
+    expense = expense_manager.add_expense(amount, category, date)
+    typer.echo(f"Expense added: {expense.id} | {expense.amount} | {expense.category} | {expense.date}")
 
-@app.command()
+@expense_app.command("view")
 def view_expenses():
-    records = expense_mgr.view_expenses()
-    data = [(r.id, r.amount, r.category, r.date) for r in records]
-    typer.echo(tabulate(data, headers=["ID", "Amount", "Category", "Date"], tablefmt="grid"))
+    """View all expenses"""
+    expenses = expense_manager.view_expenses()
+    if not expenses:
+        typer.echo("No expenses found.")
+        return
+    for e in expenses:
+        typer.echo(f"{e.id} | {e.amount} | {e.category} | {e.date}")
+
+@expense_app.command("edit")
+def edit_expense(expense_id: int, amount: float = None, category: str = None, date: str = None):
+    """Edit an existing expense"""
+    updated_expense = expense_manager.edit_expense(expense_id, amount, category, date)
+    if updated_expense:
+        typer.echo(f"Updated: {updated_expense.id} | {updated_expense.amount} | {updated_expense.category} | {updated_expense.date}")
+    else:
+        typer.echo("Expense not found!")
+
+@expense_app.command("delete")
+def delete_expense(expense_id: int):
+    """Delete an expense"""
+    deleted_expense = expense_manager.delete_expense(expense_id)
+    if deleted_expense:
+        typer.echo(f"Deleted: {deleted_expense.id} | {deleted_expense.amount} | {deleted_expense.category} | {deleted_expense.date}")
+    else:
+        typer.echo("Expense not found!")
+
+
+app.add_typer(income_app, name="income")
+app.add_typer(expense_app, name="expense")
+
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
 
 @app.command()
-def edit_expense(id: int, amount: float, category: str, date: str):
-    expense_mgr.edit_expense(id, amount, category, date)
-    typer.echo("Expense updated successfully.")
+def income_chart():
+    """Show income chart."""
+    db = next(get_db())
+    manager = IncomeManager(db)
+    incomes = manager.view_income()
+    charts.income_chart(incomes)  
 
 @app.command()
-def delete_expense(id: int):
-    expense_mgr.delete_expense(id)
-    typer.echo("Expense deleted successfully.")
-
-@app.command()
-def export_report():
-    income_mgr.export_income_to_excel("income_report.xlsx")
-    expense_mgr.export_expense_to_excel("expense_report.xlsx")
-    typer.echo("Reports exported successfully to Excel.")
-
-@app.command()
-def monthly_income_report(month: int, year: int):
-    filename = f"monthly_income_{month}_{year}.xlsx"
-    income_mgr.generate_monthly_income_report(month, year, filename)
-    typer.echo(f"Monthly income report saved to {filename}")
-
-@app.command()
-def generate_charts():
-    generate_summary_charts()
-    typer.echo("Charts saved as income_chart.png and expense_chart.png")
+def expense_chart():
+    """Show expense chart."""
+    db = next(get_db())
+    manager = ExpenseManager(db)
+    expenses = manager.view_expenses()
+    charts.expense_chart(expenses)  
 
 if __name__ == "__main__":
     init_db()
