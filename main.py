@@ -1,4 +1,4 @@
-from database.models import init_db
+from src.database.models import init_db
 import subprocess
 import os
 
